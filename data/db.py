@@ -15,23 +15,19 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import os
-import platform
 from sqlalchemy import create_engine, inspect, func
 from sqlalchemy.orm import sessionmaker, scoped_session
 from contextlib import contextmanager
 from .models import Base, Tournament, Team, Ranking, TeamPoints, Repartition
+from config.paths import get_appdata_dir
+from config.logger import get_logger
+
+_log = get_logger(__name__)
 
 
 def get_db_path():
     """Retourne le chemin d'accès à la BDD dans les fichiers système"""
-    if platform.system() == "Windows":
-        appdata_dir = os.path.join(os.environ['APPDATA'], 'BelotePlus')
-    else:
-        appdata_dir = os.path.join(os.environ.get('XDG_DATA_HOME', os.path.expanduser('~/.local/share')), 'BelotePlus')
-
-    os.makedirs(appdata_dir, exist_ok=True)
-    
-    return os.path.join(appdata_dir, 'belote.db')
+    return os.path.join(get_appdata_dir(), 'belote.db')
 
 # config db
 DB_PATH = get_db_path()
@@ -52,6 +48,7 @@ def get_session():
         session.commit()
     except Exception as e:
         session.rollback()
+        _log.error(f"Erreur pendant une opération BDD, transaction annulée : {e!r}")
         raise e
     finally:
         session.close()
@@ -60,6 +57,7 @@ def get_session():
 def init_db():
     """Initialise la base de données en créant toutes les tables"""
     Base.metadata.create_all(engine)
+    _log.info(f"Tables créées : {', '.join(Base.metadata.tables.keys())}")
 
 
 def get_tables():
@@ -89,6 +87,7 @@ def create_tournament(name, rounds_number, tables_number):
             step=0
         )
         session.add(tournament)
+    _log.info(f"Tournoi créé : '{name}' ({rounds_number} parties, {tables_number} tables)")
 
 
 def get_tournament_id(tournament_name):
@@ -114,6 +113,9 @@ def delete_tournament(tournament_name):
         tournament = session.query(Tournament).filter_by(name=tournament_name).first()
         if tournament:
             session.delete(tournament)
+            _log.info(f"Tournoi supprimé : '{tournament_name}'")
+        else:
+            _log.warning(f"Suppression impossible, tournoi introuvable : '{tournament_name}'")
 
 
 def get_step(tournament_name):
@@ -129,6 +131,9 @@ def update_step(tournament_name, step):
         tournament = session.query(Tournament).filter_by(name=tournament_name).first()
         if tournament:
             tournament.step = step
+            _log.info(f"Tournoi '{tournament_name}' : passage à l'étape {step}")
+        else:
+            _log.warning(f"Mise à jour d'étape impossible, tournoi introuvable : '{tournament_name}'")
 
 
 def get_rounds(tournament_name):
@@ -143,6 +148,7 @@ def set_rounds(tournament_name, rounds_number):
         tournament = session.query(Tournament).filter_by(name=tournament_name).first()
         if tournament:
             tournament.rounds_number = rounds_number
+            _log.info(f"Tournoi '{tournament_name}' : nombre de parties changé à {rounds_number}")
 
 
 def get_tables_number_available(tournament_name):
@@ -164,6 +170,7 @@ def set_odd(tournament_name, odd):
         tournament = session.query(Tournament).filter_by(name=tournament_name).first()
         if tournament:
             tournament.odd = odd
+            _log.debug(f"Tournoi '{tournament_name}' : nombre d'équipes impair = {odd}")
 
 # ======================
 # TEAMS
@@ -190,7 +197,7 @@ def add_team(tournament_name, player1, player2):
     with get_session() as session:
         tournament = session.query(Tournament).filter_by(name=tournament_name).first()
         if not tournament:
-            print("Tournament not found")
+            _log.warning(f"Ajout d'équipe impossible, tournoi introuvable : '{tournament_name}'")
             return None
 
         last_team = (
@@ -210,6 +217,7 @@ def add_team(tournament_name, player1, player2):
 
         session.add(team)
         session.commit()
+        _log.info(f"Tournoi '{tournament_name}' : équipe {next_team_id} ajoutée ({player1} / {player2})")
         return team
 
 
@@ -224,6 +232,9 @@ def delete_team(team_id, tournament_name):
             ).first()
             if team:
                 session.delete(team)
+                _log.info(f"Tournoi '{tournament_name}' : équipe {team_id} supprimée")
+            else:
+                _log.warning(f"Tournoi '{tournament_name}' : équipe {team_id} introuvable, rien supprimé")
 
 
 # ======================
@@ -282,6 +293,7 @@ def save_points(tournament_name, round_num, team_id, points):
     with get_session() as session:
         tournament = session.query(Tournament).filter_by(name=tournament_name).first()
         if not tournament:
+            _log.warning(f"Points non enregistrés, tournoi introuvable : '{tournament_name}'")
             return
 
         existing = session.query(TeamPoints).filter_by(
@@ -291,8 +303,10 @@ def save_points(tournament_name, round_num, team_id, points):
         ).first()
 
         if existing:
+            _log.debug(f"Tournoi '{tournament_name}' partie {round_num} équipe {team_id} : points modifiés {existing.points} -> {points}")
             existing.points = points 
         else:
+            _log.debug(f"Tournoi '{tournament_name}' partie {round_num} équipe {team_id} : {points} points")
             team_points = TeamPoints(
                 tournament_id=tournament.id,
                 round_id=round_num,
@@ -374,3 +388,4 @@ def reset_database():
         # Children first, so foreign keys are never violated
         for table in reversed(Base.metadata.sorted_tables):
             session.execute(table.delete())
+    _log.warning("Base de données réinitialisée : toutes les données ont été supprimées")
