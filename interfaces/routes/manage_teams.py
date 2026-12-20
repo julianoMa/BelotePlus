@@ -18,6 +18,9 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash
 
 import core
 import data
+from config.logger import get_logger
+
+_log = get_logger(__name__)
 
 teams_bp = Blueprint("teams", __name__)
 
@@ -66,6 +69,7 @@ def teams():
             tables_required = core.tables_needed(teams_number)
 
             if tables_available < tables_required:
+                _log.warning(f"Tournoi '{tournament_name}' : lancement refusé, {tables_available} tables pour {tables_required} nécessaires")
                 flash(_message("error_not_enough_tables", tables=tables_available, needed=tables_required), "error")
                 return redirect(url_for("teams.teams", tournament=tournament_name))
 
@@ -74,6 +78,7 @@ def teams():
             rounds_max = core.max_rounds(teams_number)
 
             if rounds_number > rounds_max:
+                _log.info(f"Tournoi '{tournament_name}' : {rounds_number} parties demandées, limitées à {rounds_max} ({teams_number} équipes)")
                 data.set_rounds(tournament_name, rounds_max)
                 flash(_message("notice_rounds_capped", rounds=rounds_number, max=rounds_max), "info")
 
@@ -84,6 +89,7 @@ def teams():
 
             data.update_step(tournament_name, 1)
             data.set_odd(tournament_name, odd)
+            _log.info(f"Tournoi '{tournament_name}' lancé : {teams_number} équipes, impair = {odd}")
 
             return redirect(url_for("rounds.rounds", tournament=tournament_name, round=1))
 

@@ -21,6 +21,9 @@ import requests
 from flask import request
 
 from config.settings import VERSION
+from config.logger import get_logger
+
+_log = get_logger(__name__)
 
 RELEASES_URL = "https://api.github.com/repos/julianoMa/BelotePlus/releases/latest"
 CHECK_INTERVAL = 6 * 60 * 60  # seconds between two checks on GitHub
@@ -31,9 +34,12 @@ def get_newest_tag():
     try:
         response = requests.get(RELEASES_URL, timeout=REQUEST_TIMEOUT)
         tag = response.json()["tag_name"]
-    except (requests.exceptions.RequestException, ValueError, KeyError, TypeError):
+    except (requests.exceptions.RequestException, ValueError, KeyError, TypeError) as e:
         # No connection, timeout, rate limit, invalid answer...
+        _log.warning(f"Impossible de vérifier la dernière version sur GitHub : {e!r}")
         return None
+
+    _log.info(f"Dernière version sur GitHub : {tag} (installée : {VERSION})")
 
     return tag if isinstance(tag, str) else None
 

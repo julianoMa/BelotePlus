@@ -18,6 +18,9 @@ from random import shuffle
 
 import data
 import common
+from config.logger import get_logger
+
+_log = get_logger(__name__)
 
 def max_rounds(teams_number):
     """Nombre maximum de parties où aucune paire d'équipes ne se rencontre deux fois.
@@ -70,6 +73,10 @@ def generate_repartition(tournament_name):
 
     rounds = build_schedule(team_names, rounds_number)
 
+    _log.info(f"Tournoi '{tournament_name}' : répartition générée pour {rounds_number} parties, {len(team_names)} équipes")
+    for i, pairs in enumerate(rounds):
+        _log.debug(f"Tournoi '{tournament_name}' partie {i+1} : {pairs}")
+
     data.clear_repartition(tournament_name)
     for i, pairs in enumerate(rounds):
         for t, pair in enumerate(pairs):
@@ -79,6 +86,7 @@ def generate_repartition(tournament_name):
 
 def process_points(tournament, round, points1, points2):
     """Sauvegarde les points d'une partie"""
+    _log.info(f"Tournoi '{tournament}' partie {round} : enregistrement des points ({points1} / {points2})")
     repartition = data.get_repartition(data.get_tournament_id(tournament), round)
     r = common.repartition_ast(repartition)
     n = -1
@@ -116,5 +124,6 @@ def generate_leaderboard(tournament_name):
         data.save_ranking(tournament_name, i+1, total)
     
     leaderboard = data.get_ranking(tournament_name)
+    _log.debug(f"Tournoi '{tournament_name}' : classement calculé {leaderboard}")
 
     return leaderboard

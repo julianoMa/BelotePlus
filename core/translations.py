@@ -18,6 +18,9 @@ import json
 import os
 
 import common
+from config.logger import get_logger
+
+_log = get_logger(__name__)
 
 translations_data = {}
 
@@ -29,7 +32,7 @@ def load_translations():
         with open(translations_path, 'r', encoding='utf-8') as f:
             translations_data = json.load(f)
     except Exception as e:
-        print(f"err loading translations: {e}")
+        _log.error(f"Erreur au chargement des traductions ({translations_path}) : {e!r}")
         translations_data = {}
 
 def get_translation(key, lang='fr'):
