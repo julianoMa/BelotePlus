@@ -1,0 +1,53 @@
+name: Build EXE
+
+# Builds BelotePlus.exe + all its files (PyInstaller "one folder" mode,
+# the same thing auto-py-to-exe produces) every time `stable` is updated.
+on:
+  push:
+    branches: [stable]
+  workflow_dispatch:        # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          # `requests` is imported by interfaces/routes/index.py and
+          # services/auto_updater.py but is missing from requirements.txt
+          pip install requests pyinstaller
+
+      - name: Build with PyInstaller
+        run: >
+          pyinstaller app.py
+          --noconfirm
+          --clean
+          --onedir
+          --console
+          --name BelotePlus
+          --icon static/img/icon.ico
+          --add-data "templates;templates"
+          --add-data "static;static"
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: BelotePlus-windows
+          path: dist/BelotePlus/
+          if-no-files-found: error
+          retention-days: 30

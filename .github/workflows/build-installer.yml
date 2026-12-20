@@ -1,0 +1,79 @@
+name: Build Installer
+
+# Runs automatically after "Build EXE" succeeds, takes its output and
+# packages it into beloteplus-setup.exe with Inno Setup.
+on:
+  workflow_run:
+    workflows: ["Build EXE"]
+    types: [completed]
+    branches: [stable]
+  workflow_dispatch:        # by hand: uses the latest successful "Build EXE" run
+
+permissions:
+  contents: read
+  actions: read             # needed to download an artifact from another run
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+
+    steps:
+      - name: Checkout (same commit the EXE was built from)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Find the EXE build to package
+        id: run
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_run") {
+            $id = "${{ github.event.workflow_run.id }}"
+          } else {
+            $id = gh run list --repo "${{ github.repository }}" --workflow build-exe.yml `
+                  --branch stable --status success --limit 1 --json databaseId --jq '.[0].databaseId'
+            if (-not $id) { throw "No successful 'Build EXE' run found on stable." }
+          }
+          "id=$id" >> $env:GITHUB_OUTPUT
+
+      - name: Download EXE build
+        uses: actions/download-artifact@v4
+        with:
+          name: BelotePlus-windows
+          path: dist/BelotePlus
+          run-id: ${{ steps.run.outputs.id }}
+          github-token: ${{ github.token }}
+
+      - name: Read version from config/settings.py
+        id: version
+        shell: pwsh
+        run: |
+          $m = Select-String -Path config/settings.py -Pattern 'VERSION\s*=\s*"v?([^"]+)"'
+          $v = $m.Matches[0].Groups[1].Value
+          Write-Host "Version: $v"
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Make sure Inno Setup is installed
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" `
+            "/DMyAppVersion=${{ steps.version.outputs.version }}" `
+            installer\BelotePlus.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: beloteplus-setup
+          path: Output/beloteplus-setup.exe
+          if-no-files-found: error
+          retention-days: 30
