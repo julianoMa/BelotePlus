@@ -2,201 +2,255 @@
 
 #=======================================#
 #                                       #
-#                TITLE                  #
+#                LAYOUT                 #
 #                                       #
 #=======================================#
 
 */
 
-wired-link {
-    transition: 0.2s;
+.home {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: 24px clamp(32px, 6vw, 80px);
+    align-items: start;
+
+    padding-top: clamp(32px, 9vh, 96px);
 }
 
-.home-container {
-    padding-top: 10vh;
-    text-align: center;
+/* 
+
+#=======================================#
+#                                       #
+#                INTRO                  #
+#                                       #
+#=======================================#
+
+*/
+
+.intro h1 {
+    font-family: 'PoppinsBold', sans-serif;
+    font-size: clamp(2rem, 4.5vw, 2.75rem);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
 }
 
-.home-container p {
-    margin-top: 1vh;
+.intro-text {
+    max-width: 44ch;
+    margin-top: 16px;
+
+    line-height: 1.6;
+    color: var(--text-color-2);
 }
 
-.home-github {
-    background-color: var(--btn-bg);
-    border: 1px solid var(--hover-color);
-    transition: 0.2s;
+.intro-links {
+    display: flex;
+    flex-flow: row wrap;
+    gap: 8px 24px;
 
-    margin-top: 1rem;
-    margin-right: 2rem;
+    margin-top: 28px;
 }
 
-.home-coffee {
-    background-color: #FFDD00;
-    border: 1px solid #ccb100;
-    transition: 0.2s;
-}
-
-.home-github a, .home-coffee a {
+.intro-links a {
     display: inline-flex;
     align-items: center;
     gap: 8px;
 
-    padding: 8px;
+    font-size: .875rem;
+    color: var(--text-color);
+
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 2px;
+
+    transition: border-color .15s, color .15s;
 }
 
-.home-github a {
-    color: var(--text-color);
+.intro-links a:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+.intro-links svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+}
+
+.version {
+    margin-top: 40px;
+
+    font-size: .8125rem;
+    color: var(--text-color-2);
 }
 
 /* 
 
 #=======================================#
 #                                       #
-#              QUICK ACCESS             #
+#               ACTIONS                 #
 #                                       #
 #=======================================#
 
 */
 
-.quick-title {
-    margin-top: 4vh;
-    text-align: center;
+.actions-label {
+    margin-bottom: 10px;
+
+    font-size: .875rem;
+    font-weight: normal;
+    color: var(--text-color-2);
 }
 
-.quick-container > .actions {
+.action-list {
     display: flex;
     flex-direction: column;
-    justify-content: center;
+
+    background-color: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    overflow: hidden;
 }
 
-.quick-container {
+.action-row {
     display: flex;
-    align-items: stretch;
-    justify-content: center;
-    gap: 1rem;
+    align-items: center;
+    gap: 16px;
 
-    margin-top: 4vh;
+    padding: 16px 20px;
+
+    color: var(--text-color);
+    transition: background-color .15s;
 }
 
-.actions a, .stats a {
+.action-row + .action-row {
+    border-top: 1px solid var(--border-color);
+}
+
+a.action-row:hover {
+    background-color: var(--bg-color-2);
+}
+
+.row-icon {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+
+    color: var(--text-color-2);
+}
+
+.row-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    flex: 1;
+    min-width: 0;
+}
+
+.row-title {
+    font-family: 'PoppinsBold', sans-serif;
+    font-size: .9375rem;
+}
+
+.row-desc {
+    font-size: .8125rem;
+    line-height: 1.45;
+    color: var(--text-color-2);
+}
+
+.row-chevron {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+
+    color: var(--text-color-2);
+    transition: transform .15s, color .15s;
+}
+
+a.action-row:hover .row-chevron {
+    color: var(--accent);
+    transform: translateX(2px);
+}
+
+.action-row-main .row-icon,
+.action-row-main .row-title {
+    color: var(--accent);
+}
+
+.action-row.is-disabled {
+    opacity: .5;
+    cursor: default;
+}
+
+/* 
+
+#=======================================#
+#                                       #
+#               MOBILE                  #
+#                                       #
+#=======================================#
+
+*/
+
+@media (max-width: 800px) {
+    .home {
+        grid-template-columns: 1fr;
+        gap: 40px;
+    }
+
+    .version {
+        margin-top: 24px;
+    }
+}
+
+/* 
+
+#=======================================#
+#                                       #
+#                POPUP                  #
+#                                       #
+#=======================================#
+
+*/
+
+.popup {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    padding: 8px 14px;
-    border-radius: 1.5rem;
+
+    padding: 24px;
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+.popup-content {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    max-width: 440px;
+    width: 100%;
+    padding: 24px;
+
     color: var(--text-color);
-    text-decoration: none;
-    transition: 0.2s;
-
-    width: 10rem;
+    background-color: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    box-shadow: var(--accent-shadow);
 }
 
-.actions wired-button {
-    background-color: var(--btn-bg);
-    transition: 0.2s;
+.popup-content h4 {
+    margin: 0;
+    font-size: 1.25rem;
 }
 
-.stats wired-button {
-    background-color: var(--btn-bg);
-    transition: 0.2s;
+.popup-content .popup-latest {
+    color: #2e7d32;
 }
 
-.right-group {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 2rem;
-}
-
-.actions img {
-    height: 3rem;
-}
-
-a.disabled {
-    text-decoration: line-through;
-    pointer-events: none;
-    cursor: default;
-    opacity: 50%;
-    animation: none;
-}
-
-/* 
-
-#=======================================#
-#                                       #
-#                STATS                  #
-#                                       #
-#=======================================#
-
-*/
-
-.stats-title {
-    margin-top: 4vh;
-}
-
-.stats-container > .stats {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-}
-
-.stats-container {
-    display: flex;
-    align-items: stretch;
-    justify-content: center;
-    gap: 1rem;
-
-    margin-top: 4vh;
-}
-
-.stats a {
-    width: 20rem;
-
-    transition: 0.2s;
-}
-
-.stats img {
-    height: 3rem;
-}
-
-/* 
-
-#=======================================#
-#                                       #
-#                 ANIM                  #
-#                                       #
-#=======================================#
-
-*/
-
-.home-github:hover {
-    scale: 1.03;
-    background-color: var(--btn-bg);
-}
-
-.home-coffee:hover {
-    scale: 1.03;
-    background-color: var(--btn-coffee);
-    
-}
-
-wired-link:hover {
-    --wired-link-decoration-color: var(--accent)
-}
-
-.actions wired-button:hover {
-    border-color: var(--accent);
-    background-color: var(--accent-dark);
-    scale: 1.05;
-    transform: rotate(-2deg);
-}
-
-.actions a:hover {
-    color: var(--hover-color);
-}
-
-.stats wired-button:hover {
-    border-color: var(--accent);
-    scale: 1.05;
+.popup-content .button {
+    align-self: flex-end;
+    margin-top: 8px;
 }

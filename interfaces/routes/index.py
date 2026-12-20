@@ -14,14 +14,29 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-from flask import Blueprint, render_template
-import requests
+import time
 
-from services import get_newest_tag, compare_versions
+from flask import Blueprint, render_template, make_response
+
+import services
 from config.settings import VERSION
 
 index_bp = Blueprint("index", __name__)
 
 @index_bp.route("/")
 def index():
-    return render_template("index.html", current=VERSION, latest=get_newest_tag(), compare=compare_versions())
+    latest, refreshed = services.get_latest_version()
+
+    response = make_response(render_template(
+        "index.html",
+        current=VERSION,
+        latest=latest or VERSION,
+        compare=services.compare_versions(latest),
+    ))
+
+    if refreshed:
+        response.set_cookie("last_update", str(time.time()), max_age=31536000, path="/")
+        if latest:
+            response.set_cookie("last_version", latest, max_age=31536000, path="/")
+
+    return response

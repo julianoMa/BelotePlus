@@ -17,24 +17,46 @@
 import sys
 sys.dont_write_bytecode = True
 
+# Logging first, so that everything (even import errors) ends up in the log file
+from config.logger import get_logger
+from config.settings import VERSION
+_log = get_logger("beloteplus")
+_log.info("=" * 60)
+_log.info(f"🚀 BelotePlus {VERSION} starting")
+
 import logging
-logging.getLogger('waitress.queue').setLevel(logging.CRITICAL) # To prevent queue error message to flood the console
+import os
 
-from flask import Flask, request, redirect, url_for, make_response
+import pytest
 
-from common import *
-from core import *
-from interfaces import *
+from flask import Flask, request, redirect, url_for, make_response, got_request_exception
 
-app = Flask(__name__, template_folder=ressource_path("templates"))
+import common
+import core
+import interfaces
+
+app = Flask(__name__, template_folder=common.ressource_path("templates"))
 app.secret_key = os.urandom(24)
 app.debug = True
 
 # Register routes
-register_bps(app)
+interfaces.register_bps(app)
 
 # Load multi-languages support
-load_translations()
+core.load_translations()
+
+@app.after_request
+def log_request(response):
+    """Log every page call (not static files) to help debugging"""
+    if not request.path.startswith("/static"):
+        _log.debug(f"{request.method} {request.full_path.rstrip('?')} -> {response.status_code}")
+    return response
+
+def log_exception(sender, exception, **extra):
+    """Log errors raised while serving a page, with the full traceback"""
+    _log.error(f"Erreur sur {request.method} {request.full_path.rstrip('?')} (formulaire : {dict(request.form)})", exc_info=exception)
+
+got_request_exception.connect(log_exception, app)
 
 @app.context_processor
 def inject_language():
@@ -42,7 +64,7 @@ def inject_language():
     lang = request.cookies.get('language', 'fr')
     return {
         'current_lang': lang,
-        't': get_all_translations(lang)
+        't': core.get_all_translations(lang)
     }
 
 @app.route("/set-language/<lang>")
@@ -50,16 +72,26 @@ def set_language(lang):
     """change user lang"""
     if lang not in ['fr', 'en']:
         lang = 'fr'
+    _log.debug(f"Langue changée : {lang}")
     
-    resp = make_response(redirect(request.referrer or url_for('index')))
+    resp = make_response(redirect(request.referrer or url_for('index.index')))
     resp.set_cookie('language', lang, max_age=31536000)
     return resp
 
 
 # Starting server
 if __name__ == "__main__":
-    print("🛠️  Starting checks...")
-    if db_checks() == True:
-        print("✅ Database ")
+    _log.info("🛠️  Starting checks...")
+    
+    logging.disable(logging.CRITICAL)  # keep the tests' fake tournaments out of the log file
+    tests_result = pytest.main(["-q"])
+    logging.disable(logging.NOTSET)
+    if tests_result == 0:
+        _log.info("✅ Tests")
+    else:
+        _log.warning(f"⚠️  Tests: some tests failed or could not run (pytest exit code {int(tests_result)})")
+
+    if common.db_checks() == True:
+        _log.info("✅ Database ")
         
-    start_server(app)
+    common.start_server(app)

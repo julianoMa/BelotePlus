@@ -56,6 +56,9 @@ pip install -r requirements.txt
 py app.py
 ```
 
+### Logs
+Tout ce que fait BelotePlus (démarrage, création de tournois, équipes, points, erreurs...) est écrit ligne par ligne et horodaté dans `%AppData%\BelotePlus\beloteplus.log` (sous Linux/macOS : `~/.local/share/BelotePlus/beloteplus.log`), à côté de la base de données. Joignez ce fichier quand vous signalez un bug !
+
 ## Conditions d'utilisation
 Ce projet est distribué sous la license **GNU GPL v3**.
 Vous êtes libre de modifier, redistribuer ou utiliser le code, tant que les versions dérivéees restent open source.
@@ -97,8 +100,11 @@ pip install -r requirements.txt
 py app.py
 ```
 
+### Logs
+Everything BelotePlus does (startup, tournaments, teams, points, errors...) is written line by line with a timestamp to `%AppData%\BelotePlus\beloteplus.log` (on Linux/macOS: `~/.local/share/BelotePlus/beloteplus.log`), next to the database. Please attach this file when you report a bug!
+
 ## Terms of Use
-This project is distributed under the **GNU GPL v3 license**.
+This project is distributed under the **GNU GPL v3** license.
 You are free to modify, redistribute, or use the code, as long as derivative versions remain open source.
 See the [LICENSE file](https://github.com/julianoMa/BelotePlus/blob/main/LICENSE) for more information.
 

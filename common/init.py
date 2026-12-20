@@ -15,35 +15,43 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import os
-import time
 
-from data import *
+import data
+from config.logger import get_logger, LOG_PATH
+
+_log = get_logger("beloteplus")
 
 def start_server(app):
     """Démarre le serveur"""
-    print("⏳ Starting web server...")
+    _log.info("⏳ Starting web server...")
 
-    print("✅ Web server started")
-    print("💻 App is launched on http://127.0.0.1:8080/")
+    _log.info("✅ Web server started")
+    _log.info("💻 App is launched on http://127.0.0.1:8080/")
 
     import webbrowser
     webbrowser.open("http://127.0.0.1:8080")
 
     from waitress import serve
-    serve(app, host="0.0.0.0", port=8080, threads=4)
+    try:
+        serve(app, host="0.0.0.0", port=8080, threads=4)
+    except Exception:
+        _log.critical("Le serveur web s'est arrêté sur une erreur", exc_info=True)
+        raise
+    _log.info("Serveur web arrêté")
 
 
 def db_checks():
     """Crée la base de donnée si elle n'existe pas et l'initialise avec les tables"""
-    if not os.path.exists(DB_PATH):
-        os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-        open(DB_PATH, "x")
-        time.sleep(0.8)
-        print("⏳ Creating Database...")
+    _log.info(f"📁 Database: {data.DB_PATH}")
+    _log.info(f"📝 Log file: {LOG_PATH}")
 
-    if len(get_tables()) == 0:
-        time.sleep(0.9)
-        print("⏳ Initializing Database...")
-        init_db()
+    if not os.path.exists(data.DB_PATH):
+        os.makedirs(os.path.dirname(data.DB_PATH), exist_ok=True)
+        open(data.DB_PATH, "x")
+        _log.info("⏳ Creating Database...")
+
+    if len(data.get_tables()) == 0:
+        _log.info("⏳ Initializing Database...")
+        data.init_db()
 
     return True

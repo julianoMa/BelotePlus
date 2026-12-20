@@ -14,74 +14,116 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-from data import *
 from random import shuffle
-import ast
+
+import data
+import common
+from config.logger import get_logger
+
+_log = get_logger(__name__)
+
+def max_rounds(teams_number):
+    """Nombre maximum de parties où aucune paire d'équipes ne se rencontre deux fois.
+
+    Avec n équipes (une équipe « IMPAIR » est ajoutée si n est impair), chaque équipe
+    ne peut affronter que les n-1 autres : au-delà, des rencontres se répètent.
+    """
+    total = teams_number + teams_number % 2
+    return max(total - 1, 0)
+
+def tables_needed(teams_number):
+    """Nombre de tables nécessaires pour jouer une partie (l'équipe « IMPAIR » ne joue pas)"""
+    return teams_number // 2
+
+def build_schedule(team_ids, rounds_number):
+    """Calcule les rencontres de chaque partie avec la méthode du cercle (round-robin).
+
+    Une équipe reste fixe, les autres tournent autour : sur n-1 parties, chaque équipe
+    rencontre exactement une fois toutes les autres. Renvoie une liste de parties,
+    chaque partie étant une liste de tuples (equipe1, equipe2).
+    """
+    teams = list(team_ids)
+    n = len(teams)
+
+    if n % 2:
+        raise ValueError("Le nombre d'équipes doit être pair")
+    if rounds_number > max_rounds(n):
+        raise ValueError(f"Impossible de jouer {rounds_number} parties avec {n} équipes sans rencontre en double (maximum : {max_rounds(n)})")
+
+    fixed = teams[0]
+    rotating = teams[1:]
+    rounds = []
+
+    for _ in range(rounds_number):
+        line = [fixed] + rotating
+        rounds.append([(line[i], line[n - 1 - i]) for i in range(n // 2)])
+        rotating = [rotating[-1]] + rotating[:-1]
+
+    return rounds
 
 def generate_repartition(tournament_name):
     """Crée la répartition des équipes pour un tournois entier"""
-    teams = get_teams(tournament_name)
+    teams = data.get_teams(tournament_name)
     shuffle(teams)
-    
-    rounds_number = get_rounds(tournament_name)
 
     team_names = [f"{t[0]}" for t in teams]
-    n = len(team_names)
 
-    table_needed = n // 2
-    rounds = []
+    # Securité : on ne peut pas dépasser n-1 parties sans rencontre en double
+    rounds_number = min(data.get_rounds(tournament_name), max_rounds(len(team_names)))
 
-    for r in range(rounds_number):
-        pairs = []
-        for i in range(table_needed):
-            t1 = team_names[i]
-            t2 = team_names[-i - 1]
-            pairs.append((t1, t2))
-        rounds.append(pairs)
+    rounds = build_schedule(team_names, rounds_number)
 
-        team_names = [team_names[-1]] + team_names[:-1]
+    _log.info(f"Tournoi '{tournament_name}' : répartition générée pour {rounds_number} parties, {len(team_names)} équipes")
+    for i, pairs in enumerate(rounds):
+        _log.debug(f"Tournoi '{tournament_name}' partie {i+1} : {pairs}")
 
-    clear_repartition()
-    for i in range(len(rounds)): 
-        for t in range(table_needed):
-            update_repartition(tournament_name, i+1, t+1, str(rounds[i][t]))
+    data.clear_repartition(tournament_name)
+    for i, pairs in enumerate(rounds):
+        for t, pair in enumerate(pairs):
+            data.update_repartition(tournament_name, i+1, t+1, str(pair))
 
     return True
 
 def process_points(tournament, round, points1, points2):
     """Sauvegarde les points d'une partie"""
-    repartition = get_repartition(get_tournament_id(tournament), round)
-    odd = get_odd(tournament)
+    _log.info(f"Tournoi '{tournament}' partie {round} : enregistrement des points ({points1} / {points2})")
+    repartition = data.get_repartition(data.get_tournament_id(tournament), round)
+    r = common.repartition_ast(repartition)
+    n = -1
+    odd = data.get_odd(tournament)
 
     if odd:
-        n = -2
-    else:
-        n = -1
+        odd_team = str(data.get_teams_number(tournament))
+        match = next(m for m in r if odd_team in (m['team1'], m['team2']))
+        r = [m for m in r if m != match]
 
-    for _, _, _, teams in repartition:
+    for match in r:
         n += 1
-        if isinstance(teams, str):
-            teams = ast.literal_eval(teams)
-            save_points(tournament, round, teams[0], points1[n])
-            save_points(tournament, round, teams[1], points2[n])
+
+        team1 = match["team1"]
+        team2 = match["team2"]
+
+        data.save_points(tournament, round, team1, points1[n])
+        data.save_points(tournament, round, team2, points2[n])
 
     return
 
 def generate_leaderboard(tournament_name):
     """Calcule le classement d'un tournois"""
-    teams = len(get_teams(tournament_name))
+    teams = len(data.get_teams(tournament_name))
 
-    clear_previous_ranking(tournament_name)
+    data.clear_previous_ranking(tournament_name)
     
     for i in range(teams):
-        points = get_points(tournament_name, i+1)
+        points = data.get_points(tournament_name, i+1)
         total = 0
 
         for point in points:
             total = total + point[0]
 
-        save_ranking(tournament_name, i+1, total)
+        data.save_ranking(tournament_name, i+1, total)
     
-    leaderboard = get_ranking(tournament_name)
+    leaderboard = data.get_ranking(tournament_name)
+    _log.debug(f"Tournoi '{tournament_name}' : classement calculé {leaderboard}")
 
     return leaderboard
